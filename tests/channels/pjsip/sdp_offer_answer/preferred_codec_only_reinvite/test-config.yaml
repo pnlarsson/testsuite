@@ -1,0 +1,77 @@
+testinfo:
+    summary: 'Test that preferred_codec_only sends the codec of our answer to a re-INVITE'
+    description: |
+        'Asterisk calls the UAS on an endpoint with preferred_codec_only and
+         allow=!all,g722,alaw, so it offers G722 first. The UAS answers with
+         PCMA only and then sends a re-INVITE offering PCMA, G722, PCMU and
+         G729, in that order. With the default outgoing_call_offer_pref
+         (remote_merge) Asterisk answers the re-INVITE with PCMA, and the UAS
+         checks that. The channel must then use PCMA too: before the fix it
+         switched to G722, the first codec of the allow list, and sent G722
+         RTP although its answer said PCMA. The dialplan reports the
+         channel's native format after the re-INVITE in a UserEvent.'
+
+test-modules:
+    add-test-to-search-path: True
+    test-object:
+        config-section: sipp-config
+        typename: sipp.SIPpTestCase
+    modules:
+        -
+            config-section: ami-config
+            typename: 'pluggable_modules.EventActionModule'
+        -
+            config-section: originator-config
+            typename: 'pluggable_modules.Originator'
+
+test-object-config:
+    connect-ami: True
+    asterisk-instances: 1
+
+sipp-config:
+    memcheck-delay-stop: 7
+    fail-on-any: True
+    stop-after-scenarios: False
+    test-iterations:
+        -
+            scenarios:
+                - { 'key-args': {'scenario': 'uas.xml', '-i': '127.0.0.1', '-p': '5062'} }
+
+ami-config:
+    -
+        ami-events:
+            conditions:
+                match:
+                    Event: 'UserEvent'
+                    UserEvent: 'NativeFormat'
+                    Format: '\(alaw\)'
+            count: 1
+    -
+        ami-events:
+            conditions:
+                match:
+                    Event: 'UserEvent'
+                    UserEvent: 'NativeFormat'
+            count: 1
+        stop_test:
+
+originator-config:
+    trigger: 'scenario_start'
+    ignore-originate-failure: 'no'
+    id: '0'
+    channel: 'PJSIP/uas'
+    context: 'default'
+    exten: 'check'
+    priority: '1'
+    async: 'True'
+
+properties:
+    dependencies:
+        - sipp:
+            version: 'v3.0'
+        - asterisk: 'res_pjsip'
+        - asterisk: 'res_pjsip_session'
+        - asterisk: 'res_pjsip_sdp_rtp'
+        - asterisk: 'chan_pjsip'
+    tags:
+        - pjsip

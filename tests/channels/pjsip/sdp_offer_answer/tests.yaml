@@ -3,4 +3,5 @@ tests:
     - dir: 'incoming'
     - dir: 'attribute_passthrough'
     - dir: 'media_offer'
+    - test: 'preferred_codec_only_reinvite'
     - dir: 'webrtc'
